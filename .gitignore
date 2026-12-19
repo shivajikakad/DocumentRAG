@@ -1,0 +1,31 @@
+# Visual Studio
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# .NET build output
+**/bin/
+**/obj/
+
+# Local application data and configuration
+src/DocumentRAG.API/appsettings.Development.json
+src/DocumentRAG.API/App_Data/*.db
+src/DocumentRAG.API/App_Data/*.db-*
+src/DocumentRAG.API/App_Data/uploads/
+
+# Node.js and Angular
+**/node_modules/
+**/dist/
+**/.angular/cache/
+**/coverage/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
