@@ -1,37 +1,26 @@
 ﻿
-using Microsoft.Data.Sqlite;
+using DocumentRAG.API.Infrastructure.Database;
 
 public static class SqliteVecDiagnostics
 {
-    public static async Task<string> GetVersionAsync(
+    public static Task<string> GetVersionAsync(
         string connectionString,
         string extensionPath,
         CancellationToken cancellationToken = default)
     {
-        var fullPath = Path.GetFullPath(extensionPath);
+        var factory = new SqliteConnectionFactory(
+            connectionString,
+            extensionPath);
 
-        if (!File.Exists(fullPath))
-            throw new FileNotFoundException(
-                "sqlite-vec DLL not found.", fullPath);
+        return GetVersionAsync(factory, cancellationToken);
+    }
 
+    public static async Task<string> GetVersionAsync(
+        ISqliteConnectionFactory connectionFactory,
+        CancellationToken cancellationToken = default)
+    {
         await using var connection =
-            new SqliteConnection(connectionString);
-
-        await connection.OpenAsync(cancellationToken);
-
-        // Enable extension loading only while loading the trusted DLL.
-        connection.EnableExtensions(true);
-
-        try
-        {
-            connection.LoadExtension(
-                fullPath,
-                "sqlite3_vec_init");
-        }
-        finally
-        {
-            connection.EnableExtensions(false);
-        }
+            await connectionFactory.OpenConnectionAsync(cancellationToken);
 
         await using var command = connection.CreateCommand();
         command.CommandText = @"SELECT vec_version();";
@@ -44,12 +33,21 @@ public static class SqliteVecDiagnostics
                 "sqlite-vec returned no version.");
     }
 
-    public static async Task<bool> HasDocumentChunksTableAsync(
+    public static Task<bool> HasDocumentChunksTableAsync(
         string connectionString,
         CancellationToken cancellationToken = default)
     {
-        await using var connection = new SqliteConnection(connectionString);
-        await connection.OpenAsync(cancellationToken);
+        var factory = new SqliteConnectionFactory(connectionString);
+
+        return HasDocumentChunksTableAsync(factory, cancellationToken);
+    }
+
+    public static async Task<bool> HasDocumentChunksTableAsync(
+        ISqliteConnectionFactory connectionFactory,
+        CancellationToken cancellationToken = default)
+    {
+        await using var connection =
+            await connectionFactory.OpenConnectionAsync(cancellationToken);
 
         await using var command = connection.CreateCommand();
         command.CommandText = @"SELECT EXISTS (
