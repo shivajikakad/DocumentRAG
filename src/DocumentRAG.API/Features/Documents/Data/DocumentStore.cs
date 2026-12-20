@@ -7,6 +7,9 @@ namespace DocumentRAG.API.Features.Documents.Data;
 public class DocumentStore
 {
     private readonly string _connectionString;
+    private readonly string _vecExtensionPath;
+
+    public string ConnectionString => _connectionString;
 
     public DocumentStore(IWebHostEnvironment environment)
     {
@@ -15,9 +18,15 @@ public class DocumentStore
 
         Directory.CreateDirectory(folder);
 
-        var dbPath = Path.Combine(folder, "documents.db");
+        var dbPath = Path.Combine(folder, "documentrag.db");
 
         _connectionString = $"Data Source={dbPath}";
+
+        _vecExtensionPath = Path.Combine(
+            AppContext.BaseDirectory,
+            "Native",
+            "sqlite-vec",
+            "vec0.dll");
     }
 
     private SqliteConnection CreateConnection()
@@ -27,6 +36,19 @@ public class DocumentStore
     {
         await using var connection = CreateConnection();
         await connection.OpenAsync();
+
+        // Load the vec0 extension
+        connection.EnableExtensions(true);
+        try
+        {
+            connection.LoadExtension(
+                _vecExtensionPath,
+                "sqlite3_vec_init");
+        }
+        finally
+        {
+            connection.EnableExtensions(false);
+        }
 
         var command = connection.CreateCommand();
 
@@ -53,6 +75,23 @@ public class DocumentStore
             CREATE INDEX IF NOT EXISTS IX_DocumentChunks_DocumentId
             ON DocumentChunks(DocumentId);
 
+
+            CREATE TABLE IF NOT EXISTS VectorChunkMap
+            (
+                VectorRowId INTEGER PRIMARY KEY AUTOINCREMENT,
+                ChunkId TEXT NOT NULL UNIQUE,
+                DocumentId TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS IX_VectorChunkMap_DocumentId
+            ON VectorChunkMap(DocumentId);
+
+            CREATE VIRTUAL TABLE IF NOT EXISTS vec_document_chunks
+            USING vec0
+            (
+                embedding FLOAT[768] distance_metric=cosine,
+                document_id TEXT
+            );
             """;
 
         await command.ExecuteNonQueryAsync();

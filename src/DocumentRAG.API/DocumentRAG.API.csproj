@@ -17,5 +17,7 @@
   <ItemGroup>
     <Folder Include="Common\Exceptions\" />
   </ItemGroup>
-
+	<ItemGroup>
+		<None Update="Native\sqlite-vec\vec0.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+	</ItemGroup>
 </Project>
