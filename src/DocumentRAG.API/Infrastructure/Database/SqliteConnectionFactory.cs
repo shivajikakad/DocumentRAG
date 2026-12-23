@@ -1,27 +1,26 @@
 ﻿
+using DocumentRAG.API.Features.Documents.Data;
 using Microsoft.Data.Sqlite;
 
 namespace DocumentRAG.API.Infrastructure.Database;
 
-public sealed class SqliteConnectionFactory
-    : ISqliteConnectionFactory
+public sealed class SqliteConnectionFactory : ISqliteConnectionFactory
 {
     private readonly string _connectionString;
     private readonly string _extensionPath;
 
-    public SqliteConnectionFactory(
-        IConfiguration configuration)
-        : this(
-            configuration.GetConnectionString("DefaultConnection")
-                ?? throw new InvalidOperationException(
-                    "SQLite connection string is missing."),
-            Path.Combine(
-                AppContext.BaseDirectory,
-                "Native",
-                "sqlite-vec",
-                "vec0.dll"))
+
+    public SqliteConnectionFactory(DocumentStore store)
     {
+        _connectionString = store.ConnectionString;
+
+        _extensionPath = Path.Combine(
+            AppContext.BaseDirectory,
+            "Native",
+            "sqlite-vec",
+            "vec0.dll");
     }
+
 
     public SqliteConnectionFactory(
         string connectionString,

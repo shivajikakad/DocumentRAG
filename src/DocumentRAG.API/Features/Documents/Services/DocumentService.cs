@@ -12,15 +12,18 @@ public class DocumentService : IDocumentService
     private readonly string _storagePath;
 
     private readonly IEmbeddingService _embeddingService;
+    private readonly IVectorStore _vectorStore;
     public DocumentService(
         DocumentStore store,
         IWebHostEnvironment environment,
         ITextChunker textChunker,
-    IEmbeddingService embeddingService)
+        IEmbeddingService embeddingService,
+        IVectorStore vectorStore)
     {
         _store = store;
         _textChunker = textChunker;
         _embeddingService = embeddingService;
+        _vectorStore = vectorStore;
 
         _storagePath = Path.Combine(
             environment.ContentRootPath,
@@ -86,24 +89,6 @@ public class DocumentService : IDocumentService
                 DateTimeOffset.UtcNow,
                 extractedText);
 
-            //await _store.AddAsync(document);
-
-            //// Split extracted text into chunks.
-            //var chunkTexts = _textChunker.Split(extractedText);
-
-            //// Create chunk records.
-            //var chunks = chunkTexts
-            //    .Select((content, index) => new DocumentChunk(
-            //        Guid.NewGuid(),
-            //        id,
-            //        index,
-            //        content))
-            //    .ToList();
-
-            //// Persist chunks.
-            //await _store.AddChunksAsync(id, chunks);
-
-            //   return ToDto(document);
 
             // Split extracted text into chunks.
             var chunkTexts = _textChunker.Split(extractedText);
@@ -131,24 +116,60 @@ public class DocumentService : IDocumentService
             // Save chunks and their embeddings.
             await _store.AddChunksAsync(id, chunks);
 
+            // Save embeddings in sqlite-vec.
+            foreach (var chunk in chunks)
+            {
+                if (chunk.Embedding is null)
+                {
+                    throw new InvalidOperationException(
+                        $"Embedding missing for chunk {chunk.Id}.");
+                }
+
+                await _vectorStore.UpsertAsync(
+                    chunk.Id,
+                    chunk.DocumentId,
+                    chunk.Embedding,
+                    cancellationToken);
+            }
+
             return ToDto(document);
         }
+
         catch
         {
             try
             {
-                await _store.DeleteAsync(id);
+                await _vectorStore.DeleteDocumentAsync(
+                    id,
+                    CancellationToken.None);
             }
-            catch
+            catch (Exception cleanupException)
             {
-                // Log cleanup failure in a production implementation.
+                // Add ILogger logging here in production.
             }
 
-            if (File.Exists(filePath))
-                File.Delete(filePath);
+            try
+            {
+                await _store.DeleteAsync(id);
+            }
+            catch (Exception cleanupException)
+            {
+                // Add ILogger logging here in production.
+            }
+
+            try
+            {
+                if (File.Exists(filePath))
+                    File.Delete(filePath);
+            }
+            catch (Exception cleanupException)
+            {
+                // Add ILogger logging here in production.
+            }
 
             throw;
         }
+
     }
 
     public async Task<List<DocumentDto>> GetAllAsync()
@@ -157,6 +178,7 @@ public class DocumentService : IDocumentService
         return documents.Select(ToDto).ToList();
     }
 
+
     public async Task<bool> DeleteAsync(Guid id)
     {
         var document = await _store.GetByIdAsync(id);
@@ -164,15 +186,23 @@ public class DocumentService : IDocumentService
         if (document is null)
             return false;
 
-        var filePath = Path.Combine(_storagePath, document.StoredFileName);
+        var filePath = Path.Combine(
+            _storagePath,
+            document.StoredFileName);
 
+        // Remove vector records first.
+        await _vectorStore.DeleteDocumentAsync(id);
+
+        // Then remove document metadata and chunks.
         await _store.DeleteAsync(id);
 
+        // Finally remove the uploaded PDF.
         if (File.Exists(filePath))
             File.Delete(filePath);
 
         return true;
     }
+
 
     private static DocumentDto ToDto(DocumentRecord document)
         => new(

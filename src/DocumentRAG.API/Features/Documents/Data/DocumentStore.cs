@@ -1,6 +1,5 @@
 ﻿using DocumentRAG.API.Features.Documents.Models;
 using Microsoft.Data.Sqlite;
-using System.Text.Json;
 
 namespace DocumentRAG.API.Features.Documents.Data;
 
@@ -259,9 +258,9 @@ public class DocumentStore
 
                 command.CommandText = """
                 INSERT INTO DocumentChunks
-                (Id, DocumentId, ChunkIndex, Content, EmbeddingJson)
+                (Id, DocumentId, ChunkIndex, Content)
                 VALUES
-                ($id, $documentId, $index, $content, $embedding);
+                ($id, $documentId, $index, $content);
                 """;
 
                 command.Parameters.AddWithValue(
@@ -275,12 +274,6 @@ public class DocumentStore
 
                 command.Parameters.AddWithValue(
                     "$content", chunk.Content);
-
-                command.Parameters.AddWithValue(
-                "$embedding",
-                chunk.Embedding is null
-                    ? DBNull.Value
-                    : JsonSerializer.Serialize(chunk.Embedding));
 
                 await command.ExecuteNonQueryAsync();
             }
@@ -305,7 +298,7 @@ public class DocumentStore
         var command = connection.CreateCommand();
 
         command.CommandText = """
-        SELECT Id, DocumentId, ChunkIndex, Content, EmbeddingJson
+        SELECT Id, DocumentId, ChunkIndex, Content
         FROM DocumentChunks
         WHERE DocumentId = $documentId
         ORDER BY ChunkIndex;
@@ -318,14 +311,11 @@ public class DocumentStore
 
         while (await reader.ReadAsync())
         {
-            var embeddingJson = reader.IsDBNull(4) ? null : reader.GetString(4);
-
             chunks.Add(new DocumentChunk(
                 Guid.Parse(reader.GetString(0)),
                 Guid.Parse(reader.GetString(1)),
                 reader.GetInt32(2),
-                reader.GetString(3),
-                embeddingJson is null ? null : JsonSerializer.Deserialize<float[]>(embeddingJson)));
+                reader.GetString(3)));
         }
 
         return chunks;
