@@ -28,3 +28,5 @@ yarn-error.log*
 .idea/
 .DS_Store
 Thumbs.db
+/src/DocumentRAG.API/stderr.txt
+/src/DocumentRAG.API/stdout.txt

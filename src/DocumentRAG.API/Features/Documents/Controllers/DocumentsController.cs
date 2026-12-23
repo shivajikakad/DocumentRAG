@@ -1,7 +1,8 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using DocumentRAG.API.Features.Documents.Models;
 using DocumentRAG.API.Features.Documents.Services;
+using Microsoft.AspNetCore.Mvc;
 
-namespace DocumentRAG.API.Features.Documents.Controllers;
+namespace DocumentRAG.API.Controllers;
 
 [ApiController]
 [Route("api/documents")]
@@ -12,6 +13,39 @@ public class DocumentsController : ControllerBase
     public DocumentsController(IDocumentService documentService)
     {
         _documentService = documentService;
+    }
+
+    [HttpPost("search")]
+    public async Task<IActionResult> Search(
+        [FromBody] DocumentSearchRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.Query))
+            return BadRequest(new
+            {
+                message = "Search query is required."
+            });
+
+        if (request.Limit is < 1 or > 20)
+            return BadRequest(new
+            {
+                message = "Limit must be between 1 and 20."
+            });
+
+        try
+        {
+            var results = await _documentService.SearchAsync(
+                request.Query,
+                request.Limit,
+                request.DocumentId,
+                cancellationToken);
+
+            return Ok(results);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 
     [HttpPost]
@@ -53,19 +87,5 @@ public class DocumentsController : ControllerBase
         var deleted = await _documentService.DeleteAsync(id);
 
         return deleted ? NoContent() : NotFound();
-    }
-
-
-    [HttpGet("{id:guid}/chunks")]
-    public async Task<IActionResult> GetChunks(Guid id)
-    {
-        var document = await _documentService.GetAllAsync();
-
-        if (!document.Any(x => x.Id == id))
-            return NotFound();
-
-        var chunks = await _documentService.GetChunksAsync(id);
-
-        return Ok(chunks);
     }
 }

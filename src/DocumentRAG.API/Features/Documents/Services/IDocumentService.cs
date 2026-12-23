@@ -15,4 +15,10 @@ public interface IDocumentService
     Task<bool> DeleteAsync(Guid id);
 
     Task<List<DocumentChunk>> GetChunksAsync(Guid id);
+
+    Task<List<DocumentSearchResult>> SearchAsync(
+    string query,
+    int limit,
+    Guid? documentId = null,
+    CancellationToken cancellationToken = default);
 }

@@ -320,4 +320,59 @@ public class DocumentStore
 
         return chunks;
     }
+
+
+    public async Task<List<DocumentChunk>> GetChunksByIdsAsync(
+        IReadOnlyCollection<Guid> chunkIds,
+        CancellationToken cancellationToken = default)
+    {
+        if (chunkIds.Count == 0)
+            return [];
+
+        var chunks = new List<DocumentChunk>();
+
+        await using var connection = CreateConnection();
+        await connection.OpenAsync(cancellationToken);
+
+        await using var command = connection.CreateCommand();
+
+        var parameters = chunkIds
+            .Select((id, index) => new
+            {
+                Id = id,
+                Parameter = $"$id{index}"
+            })
+            .ToList();
+
+        var placeholders = string.Join(
+            ", ",
+            parameters.Select(x => x.Parameter));
+
+        command.CommandText = $"""
+        SELECT Id, DocumentId, ChunkIndex, Content
+        FROM DocumentChunks
+        WHERE Id IN ({placeholders});
+        """;
+
+        foreach (var item in parameters)
+        {
+            command.Parameters.AddWithValue(
+                item.Parameter,
+                item.Id.ToString());
+        }
+
+        await using var reader =
+            await command.ExecuteReaderAsync(cancellationToken);
+
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            chunks.Add(new DocumentChunk(
+                Guid.Parse(reader.GetString(0)),
+                Guid.Parse(reader.GetString(1)),
+                reader.GetInt32(2),
+                reader.GetString(3)));
+        }
+
+        return chunks;
+    }
 }

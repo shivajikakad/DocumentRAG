@@ -141,8 +141,8 @@ public sealed class SqliteVectorStore : IVectorStore
                 SELECT rowid, distance
                 FROM vec_document_chunks
                 WHERE embedding MATCH $query
-                  AND k = $limit
                   {filter}
+                LIMIT $limit
             )
             SELECT
                 m.ChunkId,
@@ -247,3 +247,5 @@ public sealed class SqliteVectorStore : IVectorStore
         }
     }
 }
+
+

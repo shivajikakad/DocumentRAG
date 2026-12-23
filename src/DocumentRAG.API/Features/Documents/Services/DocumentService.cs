@@ -215,4 +215,68 @@ public class DocumentService : IDocumentService
     {
         return _store.GetChunksAsync(id);
     }
+
+    public async Task<List<DocumentSearchResult>> SearchAsync(
+    string query,
+    int limit,
+    Guid? documentId = null,
+    CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(query))
+            throw new ArgumentException("Search query is required.");
+
+        if (query.Length > 2000)
+            throw new ArgumentException(
+                "Search query cannot exceed 2000 characters.");
+
+        if (limit is < 1 or > 20)
+            throw new ArgumentOutOfRangeException(
+                nameof(limit),
+                "Limit must be between 1 and 20.");
+
+        // Step 1: Convert the user's question into an embedding.
+        var queryEmbedding =
+            await _embeddingService.GenerateEmbeddingAsync(
+                query,
+                cancellationToken);
+
+        // Step 2: Find semantically similar vectors.
+        var matches = await _vectorStore.SearchAsync(
+            queryEmbedding,
+            limit,
+            documentId,
+            cancellationToken);
+
+        if (matches.Count == 0)
+            return [];
+
+        // Step 3: Retrieve the original text chunks.
+        var chunkIds = matches
+            .Select(x => x.ChunkId)
+            .ToArray();
+
+        var chunks = await _store.GetChunksByIdsAsync(
+            chunkIds,
+            cancellationToken);
+
+        // Step 4: Restore vector search ranking.
+        var chunkLookup = chunks.ToDictionary(x => x.Id);
+
+        var results = new List<DocumentSearchResult>();
+
+        foreach (var match in matches)
+        {
+            if (!chunkLookup.TryGetValue(match.ChunkId, out var chunk))
+                continue;
+
+            results.Add(new DocumentSearchResult(
+                chunk.Id,
+                chunk.DocumentId,
+                chunk.ChunkIndex,
+                chunk.Content,
+                match.Distance));
+        }
+
+        return results;
+    }
 }
