@@ -38,7 +38,7 @@ builder.Services.AddSingleton<
     SqliteConnectionFactory>();
 builder.Services.AddScoped<IVectorStore, SqliteVectorStore>();
 builder.Services.AddHttpClient<IGeminiChatService, GeminiChatService>();
-
+builder.Services.AddScoped<IRagService, RagService>();
 var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
