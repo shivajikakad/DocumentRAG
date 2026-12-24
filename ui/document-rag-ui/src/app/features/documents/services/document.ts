@@ -28,6 +28,10 @@ export class DocumentService {
     return this.http.get<DocumentDto[]>(this.apiUrl);
   }
 
+  getDownloadUrl(id: string): string {
+    return `${this.apiUrl}/${id}/download`;
+  }
+
   delete(id: string): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${id}`);
   }

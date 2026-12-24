@@ -203,6 +203,21 @@ public class DocumentService : IDocumentService
         return true;
     }
 
+    public async Task<(DocumentRecord Document, string FilePath)?> GetDownloadAsync(Guid id)
+    {
+        var document = await _store.GetByIdAsync(id);
+        if (document is null)
+            return null;
+
+        var filePath = Path.Combine(
+            _storagePath,
+            document.StoredFileName);
+
+        return File.Exists(filePath)
+            ? (document, filePath)
+            : null;
+    }
+
 
     private static DocumentDto ToDto(DocumentRecord document)
         => new(

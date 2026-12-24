@@ -1,0 +1,132 @@
+<div class="chat-container">
+
+  <aside class="document-panel">
+
+    <h3>Uploaded Documents</h3>
+
+    <p class="help-text">
+      Select documents to restrict your search.
+      Leave everything unselected to search all documents.
+    </p>
+
+    <div
+      class="document-item"
+      *ngFor="let document of documents()">
+
+      <label>
+        <input
+          type="checkbox"
+          [checked]="selectedDocumentIds().includes(document.id)"
+          (change)="toggleDocument(document.id)"
+        />
+        <a
+          class="document-download-link"
+          [href]="documentService.getDownloadUrl(document.id)"
+          [download]="document.fileName"
+          title="Download {{ document.fileName }}"
+          (click)="$event.stopPropagation()">
+          {{ document.fileName }}
+        </a>
+      </label>
+
+    </div>
+
+    <p *ngIf="documents().length === 0">
+      No documents uploaded yet.
+    </p>
+
+  </aside>
+
+  <main class="chat-panel">
+
+    <header class="chat-header">
+      <h2>Document Assistant</h2>
+
+      <button
+        type="button"
+        (click)="clearChat()"
+        [disabled]="messages().length === 0">
+        Clear Chat
+      </button>
+    </header>
+
+    <section class="messages">
+
+      <div
+        *ngFor="let message of messages()"
+        class="message"
+        [class.user-message]="message.role === 'user'"
+        [class.assistant-message]="message.role === 'assistant'">
+
+        <div class="message-role">
+          {{ message.role === 'user' ? 'You' : 'Assistant' }}
+        </div>
+
+        <div class="message-content">
+          {{ message.content }}
+        </div>
+
+        <div
+          class="sources"
+          *ngIf="message.sources?.length">
+
+          <h4>Sources</h4>
+
+          <div
+            class="source-item"
+            *ngFor="let source of message.sources">
+
+            <strong [title]="source.documentId">
+              Document: {{ documentName(source.documentId) }}
+            </strong>
+
+            <p>
+              Chunk: {{ source.chunkIndex }}
+            </p>
+
+            <p>{{ source.content }}</p>
+
+            <small>
+              Distance: {{ source.distance | number:'1.3-4' }}
+            </small>
+
+          </div>
+
+        </div>
+
+      </div>
+
+      <div *ngIf="loading()" class="loading">
+        Assistant is thinking...
+      </div>
+
+    </section>
+
+    <div
+      *ngIf="errorMessage()"
+      class="error-message">
+      {{ errorMessage() }}
+    </div>
+
+    <footer class="chat-input">
+
+      <textarea
+        [ngModel]="question()"
+        (ngModelChange)="question.set($event)"
+        placeholder="Ask a question about your documents..."
+        rows="3"
+        (keydown.enter)="onQuestionKeydown($event)">
+      </textarea>
+
+      <button
+        type="button"
+        (click)="sendMessage()"
+        [disabled]="loading() || !question().trim()">
+        {{ loading() ? 'Sending...' : 'Send' }}
+      </button>
+
+    </footer>
+
+  </main>
+
+</div>

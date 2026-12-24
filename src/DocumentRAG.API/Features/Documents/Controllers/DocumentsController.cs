@@ -81,6 +81,23 @@ public class DocumentsController : ControllerBase
         return Ok(await _documentService.GetAllAsync());
     }
 
+    [HttpGet("{id:guid}/download")]
+    public async Task<IActionResult> Download(Guid id)
+    {
+        var download = await _documentService.GetDownloadAsync(id);
+
+        if (download is null)
+            return NotFound();
+
+        var (document, filePath) = download.Value;
+
+        return PhysicalFile(
+            filePath,
+            "application/pdf",
+            document.FileName,
+            enableRangeProcessing: true);
+    }
+
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id)
     {

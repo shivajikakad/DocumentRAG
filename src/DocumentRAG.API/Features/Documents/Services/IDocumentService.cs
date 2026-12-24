@@ -14,6 +14,8 @@ public interface IDocumentService
 
     Task<bool> DeleteAsync(Guid id);
 
+    Task<(DocumentRecord Document, string FilePath)?> GetDownloadAsync(Guid id);
+
     Task<List<DocumentChunk>> GetChunksAsync(Guid id);
 
     Task<List<DocumentSearchResult>> SearchAsync(
