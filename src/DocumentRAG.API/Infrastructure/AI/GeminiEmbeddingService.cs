@@ -1,6 +1,6 @@
-﻿namespace DocumentRAG.API.Infrastructure.AI
-{
-    public class GeminiEmbeddingService
-    {
-    }
-}
+﻿//namespace DocumentRAG.API.Infrastructure.AI
+//{
+//    public class GeminiEmbeddingService
+//    {
+//    }
+//}

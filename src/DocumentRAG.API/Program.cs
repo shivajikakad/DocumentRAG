@@ -1,6 +1,8 @@
 using DocumentRAG.API.Common.Configuration;
+using DocumentRAG.API.Features.Chat.Services;
 using DocumentRAG.API.Features.Documents.Data;
 using DocumentRAG.API.Features.Documents.Services;
+using DocumentRAG.API.Infrastructure.AI;
 using DocumentRAG.API.Infrastructure.Database;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -35,6 +37,7 @@ builder.Services.AddSingleton<
     ISqliteConnectionFactory,
     SqliteConnectionFactory>();
 builder.Services.AddScoped<IVectorStore, SqliteVectorStore>();
+builder.Services.AddHttpClient<IGeminiChatService, GeminiChatService>();
 
 var app = builder.Build();
 
