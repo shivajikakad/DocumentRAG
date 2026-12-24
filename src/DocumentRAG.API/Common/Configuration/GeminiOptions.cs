@@ -8,5 +8,5 @@ public class GeminiOptions
 
 
     public string ChatModel { get; set; } =
-        "gemini-3.8-flash";
+        "gemini-3.5-flash-lite";
 }
