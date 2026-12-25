@@ -1,4 +1,5 @@
 using DocumentRAG.API.Common.Configuration;
+using DocumentRAG.API.Features.Chat.Models;
 using DocumentRAG.API.Features.Chat.Services;
 using DocumentRAG.API.Features.Documents.Data;
 using DocumentRAG.API.Features.Documents.Services;
@@ -29,6 +30,21 @@ builder.Services.AddCors(options =>
 builder.Services.Configure<GeminiOptions>(
     builder.Configuration.GetSection("Gemini"));
 
+builder.Services.Configure<RagOptions>(
+    builder.Configuration.GetSection(RagOptions.SectionName));
+
+builder.Services
+    .AddOptions<RagOptions>()
+    .Bind(builder.Configuration.GetSection(RagOptions.SectionName))
+    .Validate(
+        options => options.TopK >= 1 && options.TopK <= 20,
+        "Rag:TopK must be between 1 and 20.")
+    .Validate(
+        options => options.MaxDistance >= 0 &&
+                   options.MaxDistance <= 2,
+        "Rag:MaxDistance must be between 0 and 2.")
+    .ValidateOnStart();
+
 builder.Services.AddHttpClient<
     IEmbeddingService,
     GeminiEmbeddingService>();
@@ -39,7 +55,12 @@ builder.Services.AddSingleton<
 builder.Services.AddScoped<IVectorStore, SqliteVectorStore>();
 builder.Services.AddHttpClient<IGeminiChatService, GeminiChatService>();
 builder.Services.AddScoped<IRagService, RagService>();
+
+
+
 var app = builder.Build();
+
+
 
 using (var scope = app.Services.CreateScope())
 {

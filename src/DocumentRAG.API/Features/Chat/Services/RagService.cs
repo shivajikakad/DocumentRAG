@@ -1,25 +1,30 @@
-﻿
-using DocumentRAG.API.Features.Chat.Models;
+﻿using DocumentRAG.API.Features.Chat.Models;
 using DocumentRAG.API.Features.Documents.Models;
 using DocumentRAG.API.Features.Documents.Services;
+using Microsoft.Extensions.Options;
 using System.Text;
 
 namespace DocumentRAG.API.Features.Chat.Services;
 
 public sealed class RagService : IRagService
 {
-    private const int RetrievalLimit = 5;
     private const int MaxSelectedDocuments = 10;
+
+    private const string NotFoundMessage =
+        "I couldn't find relevant information in the uploaded documents to answer your question.";
 
     private readonly IDocumentService _documentService;
     private readonly IGeminiChatService _geminiChatService;
+    private readonly RagOptions _options;
 
     public RagService(
         IDocumentService documentService,
-        IGeminiChatService geminiChatService)
+        IGeminiChatService geminiChatService,
+        IOptions<RagOptions> options)
     {
         _documentService = documentService;
         _geminiChatService = geminiChatService;
+        _options = options.Value;
     }
 
     public async Task<ChatResponse> AskAsync(
@@ -44,17 +49,16 @@ public sealed class RagService : IRagService
             throw new ArgumentException(
                 $"Select no more than {MaxSelectedDocuments} documents.");
 
-        // Step 1: Retrieve relevant chunks.
+        // Step 1: Retrieve candidate chunks.
         var searchResults = new List<DocumentSearchResult>();
 
         if (documentIds is { Count: > 0 })
         {
-            // Search each selected document separately.
             foreach (var documentId in documentIds)
             {
                 var results = await _documentService.SearchAsync(
                     request.Question,
-                    RetrievalLimit,
+                    _options.TopK,
                     documentId,
                     cancellationToken);
 
@@ -63,59 +67,52 @@ public sealed class RagService : IRagService
         }
         else
         {
-            // Search across all uploaded documents.
             var results = await _documentService.SearchAsync(
                 request.Question,
-                RetrievalLimit,
+                _options.TopK,
                 cancellationToken: cancellationToken);
 
             searchResults.AddRange(results);
         }
 
-        // Step 2: Select the best matching chunks.
+        // Step 2: Filter weak matches and select the best chunks.
         var selectedChunks = searchResults
+            .Where(x => x.Distance <= _options.MaxDistance)
             .OrderBy(x => x.Distance)
-            .Take(RetrievalLimit)
+            .Take(_options.TopK)
             .ToList();
 
+        // Step 3: Stop if no sufficiently relevant chunks exist.
         if (selectedChunks.Count == 0)
         {
             return new ChatResponse(
-                "I couldn't find the answer in the uploaded document.",
+                NotFoundMessage,
                 []);
         }
 
-        // Step 3: Build context for Gemini.
+        // Step 4: Build context for Gemini.
         var contextBuilder = new StringBuilder();
 
         for (int i = 0; i < selectedChunks.Count; i++)
         {
             var chunk = selectedChunks[i];
 
-            contextBuilder.AppendLine(
-                $"[Source {i + 1}]");
-
-            contextBuilder.AppendLine(
-                $"Document ID: {chunk.DocumentId}");
-
-            contextBuilder.AppendLine(
-                $"Chunk index: {chunk.ChunkIndex}");
-
-            contextBuilder.AppendLine(
-                chunk.Content);
-
+            contextBuilder.AppendLine($"[Source {i + 1}]");
+            contextBuilder.AppendLine($"Document ID: {chunk.DocumentId}");
+            contextBuilder.AppendLine($"Chunk index: {chunk.ChunkIndex}");
+            contextBuilder.AppendLine(chunk.Content);
             contextBuilder.AppendLine();
         }
 
         var context = contextBuilder.ToString();
 
-        // Step 4: Generate a grounded answer.
+        // Step 5: Generate a grounded answer.
         var answer = await _geminiChatService.GenerateAnswerAsync(
             request.Question,
             context,
             cancellationToken);
 
-        // Step 5: Return answer and source references.
+        // Step 6: Return answer and source references.
         var sources = selectedChunks
             .Select(chunk => new ChatSource(
                 chunk.DocumentId,
