@@ -105,4 +105,19 @@ public class DocumentsController : ControllerBase
 
         return deleted ? NoContent() : NotFound();
     }
+
+
+    [HttpGet("{id:guid}/chunks")]
+    public async Task<IActionResult> GetChunks(Guid id)
+    {
+        var documents = await _documentService.GetAllAsync();
+
+        if (!documents.Any(d => d.Id == id))
+            return NotFound(new { message = "Document not found." });
+
+        var chunks = await _documentService.GetChunksAsync(id);
+
+        return Ok(chunks);
+    }
+
 }
